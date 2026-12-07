@@ -1,8 +1,9 @@
 #!/bin/sh
-# VPS deploy: clone/update the project, build images, publish only the web port,
-# and keep the compose stack under pm2.
+# VPS deploy: clone/update the checkout from GitHub, pull the published images
+# (or build them), publish only the web port, and keep the stack under pm2.
 #
-#   GOBUDDY_PORT=3018 GOBUDDY_DIR=/opt/gobuddy sh scripts/vps-deploy.sh
+#   GOBUDDY_PORT=3018 sh scripts/vps-deploy.sh
+#   GOBUDDY_BUILD=1 GOBUDDY_PORT=3018 sh scripts/vps-deploy.sh   # build locally
 #
 # Requirements: git, Docker with Compose >= 2.24, openssl, curl, pm2.
 # Run as the user that owns the Docker socket (usually a member of "docker").
@@ -12,6 +13,9 @@ GOBUDDY_REPO="${GOBUDDY_REPO:-https://github.com/Devops611/GoBuddy.git}"
 GOBUDDY_BRANCH="${GOBUDDY_BRANCH:-main}"
 GOBUDDY_DIR="${GOBUDDY_DIR:-$HOME/gobuddy}"
 GOBUDDY_PORT="${GOBUDDY_PORT:-3018}"
+# Published tag to pull. Release candidates are not production releases.
+GOBUDDY_VERSION="${GOBUDDY_VERSION:-v0.1.0-rc.1}"
+GOBUDDY_BUILD="${GOBUDDY_BUILD:-0}"
 # Host loopback ports kept away from the defaults to avoid clashes on a shared VPS.
 DB_PORT="${DB_PORT:-35432}"
 API_PORT="${API_PORT:-38080}"
@@ -40,7 +44,7 @@ if [ -d "$GOBUDDY_DIR/.git" ]; then
 elif [ -e "$GOBUDDY_DIR" ]; then
   fail "$GOBUDDY_DIR exists but is not a git checkout; move it away first"
 else
-  echo "vps-deploy: cloning into $GOBUDDY_DIR"
+  echo "vps-deploy: cloning $GOBUDDY_REPO into $GOBUDDY_DIR"
   git clone --depth 1 --branch "$GOBUDDY_BRANCH" "$GOBUDDY_REPO" "$GOBUDDY_DIR"
 fi
 cd "$GOBUDDY_DIR"
@@ -70,8 +74,20 @@ export WEB_PORT="$GOBUDDY_PORT"
 echo "vps-deploy: starting PostgreSQL, applying migrations and provisioning roles"
 ./scripts/init-local.sh
 
-echo "vps-deploy: building images (first build compiles Rust and Node)"
-docker compose -f compose.yaml -f compose.vps.yaml build
+if [ "$GOBUDDY_BUILD" = "1" ]; then
+  echo "vps-deploy: building images from source (first build compiles Rust and Node)"
+  docker compose -f compose.yaml -f compose.vps.yaml build
+  COMPOSE_FILES="-f compose.yaml -f compose.vps.yaml"
+  PM2_COMPOSE_ARGS="'-f','compose.yaml','-f','compose.vps.yaml'"
+else
+  echo "vps-deploy: pulling $GOBUDDY_VERSION images from GHCR"
+  GOBUDDY_VERSION="$GOBUDDY_VERSION" docker compose \
+    -f compose.yaml -f compose.vps.yaml -f compose.release.yaml pull api web ||
+    fail "image pull failed; set GOBUDDY_BUILD=1 to build from source instead"
+  COMPOSE_FILES="-f compose.yaml -f compose.vps.yaml -f compose.release.yaml"
+  PM2_COMPOSE_ARGS="'-f','compose.yaml','-f','compose.vps.yaml','-f','compose.release.yaml'"
+fi
+export GOBUDDY_VERSION
 
 if ! command -v pm2 >/dev/null 2>&1; then
   echo "vps-deploy: pm2 is not installed; trying to install it"
@@ -84,19 +100,23 @@ fi
 command -v pm2 >/dev/null 2>&1 ||
   fail "install pm2 first (sudo npm install -g pm2 or sudo apt install -y nodejs npm) and rerun"
 
-cat >ecosystem.config.cjs <<'JS'
+cat >ecosystem.config.cjs <<JS
 module.exports = {
   apps: [
     {
       name: 'gobuddy',
       cwd: __dirname,
       script: 'docker',
-      args: ['compose', '-f', 'compose.yaml', '-f', 'compose.vps.yaml', 'up', '--remove-orphans'],
+      args: ['compose', $PM2_COMPOSE_ARGS, 'up', '--remove-orphans'],
       interpreter: 'none',
       autorestart: true,
       max_restarts: 20,
       restart_delay: 5000,
       time: true,
+      env: {
+        WEB_PORT: '$GOBUDDY_PORT',
+        GOBUDDY_VERSION: '$GOBUDDY_VERSION',
+      },
     },
   ],
 };
@@ -116,6 +136,9 @@ until curl -fsS "http://127.0.0.1:$GOBUDDY_PORT/api/v1/health/ready" >/dev/null 
   fi
   sleep 2
 done
+
+# Post-deploy state, so the run is self-describing in a VPS shell history.
+docker compose $COMPOSE_FILES ps
 
 echo "vps-deploy: ready on http://<server-ip>:$GOBUDDY_PORT"
 echo "vps-deploy: create a login with ./scripts/create-local-user.sh <email>"

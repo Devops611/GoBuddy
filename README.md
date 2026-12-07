@@ -32,9 +32,9 @@ completely fresh cluster.
 ## VPS deployment
 
 One command on a Debian/Ubuntu VPS, as a user that can run Docker (member of the
-`docker` group, or root). It clones the project, generates `.env`, applies
-migrations, provisions the restricted roles, builds both images, publishes only
-port 3018, and registers the stack in pm2:
+`docker` group, or root). It clones the project from GitHub, generates `.env`,
+applies migrations, provisions the restricted roles, **pulls the published
+images**, publishes only port 3018, and registers the stack in pm2:
 
 ```sh
 GOBUDDY_PORT=3018 sh -c "$(curl -fsSL https://raw.githubusercontent.com/Devops611/GoBuddy/main/scripts/vps-deploy.sh)"
@@ -46,12 +46,16 @@ Equivalent, without piping a remote script (clone first, then run):
 git clone https://github.com/Devops611/GoBuddy.git ~/gobuddy && cd ~/gobuddy && GOBUDDY_PORT=3018 sh scripts/vps-deploy.sh
 ```
 
-Overrides: `GOBUDDY_DIR` (default `~/gobuddy`), `GOBUDDY_BRANCH`, `GOBUDDY_REPO`,
-and `DB_PORT`/`API_PORT` (host loopback ports used while migrating). Re-running
-the command updates the checkout and restarts the pm2 app. The stack is exposed
-over **plain HTTP** and sessions are bearer tokens held in browser memory, so
-put a TLS-terminating proxy in front of the port and restrict it with a firewall
-before using anything other than throwaway credentials. See `compose.vps.yaml`.
+It pulls `ghcr.io/devops611/gobuddy-api:${GOBUDDY_VERSION}` and
+`gobuddy-web:${GOBUDDY_VERSION}` (default `v0.1.0-rc.1`), so the VPS needs no
+Rust or Node toolchain. Set `GOBUDDY_BUILD=1` to compile both images on the VPS
+instead. Other overrides: `GOBUDDY_DIR` (default `~/gobuddy`), `GOBUDDY_BRANCH`,
+`GOBUDDY_REPO`, `GOBUDDY_VERSION`, `GOBUDDY_IMAGE_PREFIX`, and `DB_PORT`/`API_PORT`
+(host loopback ports used while migrating). Re-running the command updates the
+checkout and restarts the pm2 app. The stack is exposed over **plain HTTP** and
+sessions are bearer tokens held in browser memory, so put a TLS-terminating proxy
+in front of the port and restrict it with a firewall before using anything other
+than throwaway credentials. See `compose.vps.yaml`.
 
 ## Scripts
 
