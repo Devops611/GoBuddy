@@ -28,6 +28,24 @@ done <.env.example
 
 docker compose up -d --wait db
 ./scripts/migrate-local.sh
+
+# A broken bind mount can make the one-shot container exit without applying
+# anything; assert the ledger matches the migration files before continuing.
+set -a
+# shellcheck disable=SC1091
+. ./.env
+set +a
+expected="$(find database/migrations -maxdepth 1 -name '[0-9][0-9][0-9][0-9]_*.sql' | wc -l | tr -d ' ')"
+recorded="$(docker compose exec -T -e PGPASSWORD="$POSTGRES_PASSWORD" db \
+  psql -X -qAt -U "${POSTGRES_USER:-dobuddy_admin}" -d "${POSTGRES_DB:-dobuddy}" \
+  -c "SELECT count(*) FROM public.migration_history" 2>/dev/null | tr -d '[:space:]' || true)"
+[ -n "$recorded" ] || recorded=0
+if [ "$recorded" != "$expected" ]; then
+  echo "setup: migration ledger has $recorded of $expected versions; check that" >&2
+  echo "setup: ./database and ./scripts are visible to the Docker engine" >&2
+  exit 1
+fi
+
 ./scripts/provision-local-roles.sh
 
 echo "setup: database ready"
