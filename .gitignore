@@ -6,3 +6,4 @@ dist/
 target/
 *.log
 .verify.*
+ecosystem.config.cjs

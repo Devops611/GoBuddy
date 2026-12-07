@@ -1,0 +1,15 @@
+# VPS exposure for this stack. Combine with the base file:
+#
+#   docker compose -f compose.yaml -f compose.vps.yaml up -d
+#
+# Only the web port is published; the API and PostgreSQL stay private to the
+# compose network. `!reset`/`!override` need Compose >= 2.24 (the deploy script
+# checks this before using the file).
+services:
+  db:
+    ports: !reset []
+  api:
+    ports: !reset []
+  web:
+    ports: !override
+      - "0.0.0.0:${WEB_PORT:-3018}:3000"
