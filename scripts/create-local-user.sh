@@ -35,8 +35,19 @@ fi
 
 [ -f .env ] || { echo "create-local-user: run ./scripts/init-local.sh first" >&2; exit 1; }
 
-docker compose build api >&2
-hash="$(printf '%s' "$password" | docker compose run --rm --no-deps -T --entrypoint /usr/local/bin/hash-password api)"
+# Reuse the image the api service is already running (a pulled release image on a
+# VPS) and only build when nothing is available, so this does not compile Rust.
+image="$(docker compose ps -q api 2>/dev/null | head -n 1)"
+if [ -n "$image" ]; then
+  image="$(docker inspect -f '{{.Config.Image}}' "$image" 2>/dev/null || true)"
+fi
+if [ -n "$image" ] && docker image inspect "$image" >/dev/null 2>&1; then
+  hash="$(printf '%s' "$password" | docker run --rm -i --network none --entrypoint /usr/local/bin/hash-password "$image")"
+else
+  echo "create-local-user: building the api image for the password helper" >&2
+  docker compose build api >&2
+  hash="$(printf '%s' "$password" | docker compose run --rm --no-deps -T --entrypoint /usr/local/bin/hash-password api)"
+fi
 unset password confirm LOCAL_USER_PASSWORD
 case "$hash" in
   '$argon2id$'*) ;;
