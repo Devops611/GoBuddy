@@ -31,7 +31,10 @@ DO $$ BEGIN
 END $$;
 RESET ROLE;
 SET LOCAL ROLE dobuddy_app;
-DO $$ BEGIN
- IF has_schema_privilege(current_user,'identity_private','USAGE') OR has_table_privilege(current_user,'identity_private.sessions','SELECT') THEN RAISE EXCEPTION 'Tenant role can access identity storage'; END IF;
+DO $$ DECLARE ns oid; tbl oid; BEGIN
+ SELECT oid INTO ns FROM pg_catalog.pg_namespace WHERE nspname = 'identity_private';
+ SELECT c.oid INTO tbl FROM pg_catalog.pg_class c WHERE c.relnamespace = ns AND c.relname = 'sessions';
+ IF ns IS NULL OR tbl IS NULL THEN RAISE EXCEPTION 'Identity storage not found'; END IF;
+ IF has_schema_privilege(current_user,ns,'USAGE') OR has_table_privilege(current_user,tbl,'SELECT') THEN RAISE EXCEPTION 'Tenant role can access identity storage'; END IF;
 END $$;
 ROLLBACK;

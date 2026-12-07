@@ -1,0 +1,102 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RUST_IMAGE: rust:1.93-slim-bookworm@sha256:5b9332190bb3b9ece73b810cd1f1e9f06343b294ce184bcb067f0747d7d333ea
+  POSTGRES_IMAGE: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+
+jobs:
+  api:
+    name: rust fmt, clippy, tests, image
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Format, lint, unit tests (locked)
+        run: |
+          docker run --rm -v "$PWD/backend:/src" -w /src "$RUST_IMAGE" \
+            sh -c 'rustup component add clippy rustfmt >/dev/null && cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings && cargo test --locked --all-targets'
+      - name: Build API image
+        run: docker build -t gobuddy-api:ci backend
+
+  web:
+    name: react typecheck and build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Build web image (npm ci, tsc, vite)
+        run: docker build -t gobuddy-web:ci apps/web
+
+  database:
+    name: migrations 1-6, repeat, sql tests, restricted roles
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+        env:
+          POSTGRES_DB: dobuddy
+          POSTGRES_USER: dobuddy_admin
+          POSTGRES_PASSWORD: ci-only-not-a-secret
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U dobuddy_admin -d dobuddy"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: "5432"
+      PGUSER: dobuddy_admin
+      PGPASSWORD: ci-only-not-a-secret
+      PGDATABASE: dobuddy
+      MIGRATIONS_DIR: /database/migrations
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Apply migrations
+        run: |
+          docker run --rm --network host \
+            -e PGHOST -e PGPORT -e PGUSER -e PGPASSWORD -e PGDATABASE -e MIGRATIONS_DIR \
+            -v "$PWD/database:/database:ro" -v "$PWD/scripts:/scripts:ro" \
+            "$POSTGRES_IMAGE" sh /scripts/migrate.sh
+      - name: Re-run is a no-op
+        run: |
+          docker run --rm --network host \
+            -e PGHOST -e PGPORT -e PGUSER -e PGPASSWORD -e PGDATABASE -e MIGRATIONS_DIR \
+            -v "$PWD/database:/database:ro" -v "$PWD/scripts:/scripts:ro" \
+            "$POSTGRES_IMAGE" sh /scripts/migrate.sh
+      - name: SQL isolation, authentication and onboarding tests
+        run: |
+          set -eu
+          for test in database/tests/*.sql; do
+            echo "running $test"
+            docker run --rm --network host \
+              -e PGPASSWORD="$PGPASSWORD" \
+              -v "$PWD/database:/database:ro" \
+              "$POSTGRES_IMAGE" \
+              psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U dobuddy_admin -d dobuddy -f "/database/${test#database/}"
+          done
+
+  compose:
+    name: compose configuration
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Validate compose.yaml
+        env:
+          POSTGRES_PASSWORD: ci-only-not-a-secret
+          AUTH_DATABASE_URL: postgres://auth:ci-only-not-a-secret@127.0.0.1:5432/dobuddy
+          DATABASE_URL: postgres://app:ci-only-not-a-secret@127.0.0.1:5432/dobuddy
+          COMPOSE_AUTH_DATABASE_URL: postgres://auth:ci-only-not-a-secret@db:5432/dobuddy
+          COMPOSE_DATABASE_URL: postgres://app:ci-only-not-a-secret@db:5432/dobuddy
+        run: docker compose config -q

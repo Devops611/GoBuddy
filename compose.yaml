@@ -1,0 +1,76 @@
+name: gobuddy
+
+x-db-environment: &db-environment
+  POSTGRES_DB: ${POSTGRES_DB:-dobuddy}
+  POSTGRES_USER: ${POSTGRES_USER:-dobuddy_admin}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run ./scripts/init-local.sh first}
+
+services:
+  db:
+    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+    restart: unless-stopped
+    environment: *db-environment
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      <<: *db-environment
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER:-dobuddy_admin}
+      PGDATABASE: ${POSTGRES_DB:-dobuddy}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?run ./scripts/init-local.sh first}
+      MIGRATIONS_DIR: /database/migrations
+    volumes:
+      - ./database:/database:ro
+      - ./scripts/migrate.sh:/scripts/migrate.sh:ro
+    entrypoint: ["/bin/sh", "/scripts/migrate.sh"]
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: runtime
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      AUTH_DATABASE_URL: ${COMPOSE_AUTH_DATABASE_URL:?run ./scripts/init-local.sh first}
+      DATABASE_URL: ${COMPOSE_DATABASE_URL:?run ./scripts/init-local.sh first}
+      # Containers need a non-loopback bind; the compiled default stays 127.0.0.1:8080.
+      BIND_ADDR: 0.0.0.0:8080
+    ports:
+      - "127.0.0.1:${API_PORT:-8080}:8080"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+
+  web:
+    build:
+      context: ./apps/web
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3000}:3000"
+
+volumes:
+  pgdata:

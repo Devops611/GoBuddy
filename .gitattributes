@@ -1,0 +1,9 @@
+# Keep shell scripts and SQL byte-identical across platforms so checksums,
+# containers and the migration ledger never see CRLF.
+* text=auto eol=lf
+*.sh text eol=lf
+*.sql text eol=lf
+*.toml text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.json text eol=lf
