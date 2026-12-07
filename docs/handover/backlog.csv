@@ -1,5 +1,5 @@
 id,priority,gate,depends_on,owner,deliverable,acceptance,status
-P0-001,P0,G0,,DevOps+DB+Rust+FE,Reproducible local baseline,Fresh build migrations roles smoke tests,OPEN
+P0-001,P0,G0,,DevOps+DB+Rust+FE,Reproducible local baseline,Fresh build migrations roles smoke tests,DONE
 P0-002,P0,G1,P0-001,Identity+Security,Identity MFA and workspace policy,Auth and cross-scope tests pass,OPEN
 P0-003,P0,G2,P0-002,Rust+FE,Agent Studio hardening,Concurrent versions and capability tests pass,OPEN
 P0-004,P0,G2,P0-003,DB+Rust+FE,Team Builder,Hierarchy cycle and scope tests pass,OPEN
