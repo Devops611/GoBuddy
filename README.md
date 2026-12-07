@@ -63,6 +63,23 @@ cluster-wide group roles, so use one PostgreSQL cluster per environment (the
 compose file does); a second database in the same cluster will fail at
 `0004_onboarding.sql`.
 
+## Published images
+
+Pushing a `v*` tag (or running the `release-images` workflow manually) builds
+and pushes `ghcr.io/<owner>/gobuddy-api` and `gobuddy-web` with the tag and a
+`sha-<commit>` tag. To run a published version instead of building:
+
+```sh
+./scripts/init-local.sh          # .env, database, migrations and roles only
+GOBUDDY_VERSION=v0.1.0-rc.1 docker compose -f compose.yaml -f compose.release.yaml pull
+GOBUDDY_VERSION=v0.1.0-rc.1 docker compose -f compose.yaml -f compose.release.yaml up -d
+```
+
+GHCR packages are private until made public; either set the package visibility
+to public or run `docker login ghcr.io` first. Override `GOBUDDY_IMAGE_PREFIX`
+for a fork or a different registry. The release compose file still needs the
+local `./database` and `./scripts` mounts for the one-shot migration.
+
 ## Verification
 
 ```sh

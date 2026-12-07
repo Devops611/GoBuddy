@@ -1,0 +1,51 @@
+# Build and publish the API and web images to GHCR on a version tag or manual run.
+# Uses the workflow token only; no long-lived registry secret is stored.
+name: release-images
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Image tag to publish (for example v0.1.0-rc.1)
+        required: true
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  images:
+    name: build and push api/web
+    runs-on: ubuntu-24.04
+    env:
+      REGISTRY: ghcr.io
+      IMAGE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Resolve lowercase owner
+        id: owner
+        run: echo "name=${GITHUB_REPOSITORY_OWNER,,}" >>"$GITHUB_OUTPUT"
+      - name: Log in to GHCR
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" |
+            docker login "$REGISTRY" -u "${{ github.actor }}" --password-stdin
+      - name: Build and push API
+        env:
+          OWNER: ${{ steps.owner.outputs.name }}
+        run: |
+          set -eu
+          image="$REGISTRY/$OWNER/gobuddy-api"
+          docker build -t "$image:$IMAGE_TAG" -t "$image:sha-${GITHUB_SHA::7}" backend
+          docker push "$image:$IMAGE_TAG"
+          docker push "$image:sha-${GITHUB_SHA::7}"
+      - name: Build and push web
+        env:
+          OWNER: ${{ steps.owner.outputs.name }}
+        run: |
+          set -eu
+          image="$REGISTRY/$OWNER/gobuddy-web"
+          docker build -t "$image:$IMAGE_TAG" -t "$image:sha-${GITHUB_SHA::7}" apps/web
+          docker push "$image:$IMAGE_TAG"
+          docker push "$image:sha-${GITHUB_SHA::7}"

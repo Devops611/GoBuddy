@@ -83,6 +83,9 @@ compose project and empty volume:
 
 - CI workflow `.github/workflows/ci.yml` is authored but **not executed**, because
   no remote is configured and nothing has been pushed.
+- The image release workflow `.github/workflows/release.yml` and
+  `compose.release.yaml` are authored and config-validated but have not built or
+  pulled a published image (no registry push was performed).
 - The `/health/ready` 503 branch (schema below version 6) is implemented but was
   not runtime-exercised; only the 200 path was.
 - No Playwright/Vitest/API integration harness exists yet; it is planned, not

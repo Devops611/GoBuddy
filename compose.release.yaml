@@ -1,0 +1,16 @@
+# Consume published images instead of building locally. Combine with the base
+# file and provide .env (./scripts/init-local.sh) so the database roles exist:
+#
+#   GOBUDDY_VERSION=v0.1.0 docker compose -f compose.yaml -f compose.release.yaml pull
+#   GOBUDDY_VERSION=v0.1.0 docker compose -f compose.yaml -f compose.release.yaml up -d
+#
+# Override GOBUDDY_IMAGE_PREFIX for a fork or another registry. The compose
+# project still needs database migrations; its migrate service uses the pinned
+# PostgreSQL image and needs ./database and ./scripts to be visible.
+services:
+  api:
+    image: ${GOBUDDY_IMAGE_PREFIX:-ghcr.io/devops611}/gobuddy-api:${GOBUDDY_VERSION:-latest}
+    build: !reset null
+  web:
+    image: ${GOBUDDY_IMAGE_PREFIX:-ghcr.io/devops611}/gobuddy-web:${GOBUDDY_VERSION:-latest}
+    build: !reset null
