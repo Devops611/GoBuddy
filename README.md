@@ -94,6 +94,9 @@ been made.
   Builder. Authentication is password login with 8-hour server-side sessions.
 - Local credentials are random but stored in `.env` (git-ignored). On Windows
   mounts `chmod` is not enforced by the filesystem; keep the checkout private.
+- Each checkout is its own compose project (named after its directory) with its
+  own volume, so two clones need different `POSTGRES_PORT`/`API_PORT`/`WEB_PORT`
+  values to run at the same time.
 - The Vite dev server (`cd apps/web && npm run dev`) proxies `/api` to 8080 but
   binds port 3000, the same port as the compose web service. Stop one of them.
 - Nothing here is production-ready. Release gates live in

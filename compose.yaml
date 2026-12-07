@@ -1,5 +1,5 @@
-name: gobuddy
-
+# Project name defaults to the checkout directory so two clones never share a
+# database volume. Compose still requires unique host ports if both run at once.
 x-db-environment: &db-environment
   POSTGRES_DB: ${POSTGRES_DB:-dobuddy}
   POSTGRES_USER: ${POSTGRES_USER:-dobuddy_admin}
