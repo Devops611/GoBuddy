@@ -1,0 +1,8 @@
+# Sprint 04 - local authentication vertical slice
+Restored missing application manifest, baseline migration and React shell. Existing migrations 0002/0003 and authorization.rs preserved. API bound to loopback. Login verifies provisioned Argon2id credentials and issues an eight-hour random bearer session stored as SHA-256 digest. Browser stores token only in memory; reload requires login. Logout revokes token. Workspace listing checks authenticated user membership inside a tenant-scoped transaction; no project-level access is exposed.
+
+## Local execution (not yet verified)
+Apply migrations 0001, 0002, 0003 in order using a privileged local migration account and psql -v ON_ERROR_STOP=1 on a fresh database. Provision distinct login accounts with INHERIT and membership in exactly one of dobuddy_auth or dobuddy_app, respectively. Provision test users, Argon2id hashes, organizations and memberships using the migration administrator; no default credentials are embedded. Set AUTH_DATABASE_URL and DATABASE_URL in the backend process environment. Run cargo run from backend. In apps/web run npm install then npm run dev. Open http://127.0.0.1:3000.
+
+## Remaining gates
+No Cargo, psql or Docker in authoring runtime; no dependency install attempted because local-only scope. No build or database execution verified. Add login throttling, bounded password hashing concurrency, timing equalization for unknown accounts, MFA, provisioning/onboarding, resource-level policies, secure production session design, dependency lockfiles, and end-to-end tests before release. Do not expose this preview publicly. Existing README describes earlier missing compose/migration scripts; this guide supersedes those commands for this slice.

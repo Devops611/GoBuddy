@@ -1,0 +1,9 @@
+/mnt/data/handover_build/DoBuddy-5a98502.bundle is okay
+The bundle contains this ref:
+5a98502d3ba604e748d2064e545358ebfdd9d459 refs/heads/main
+The bundle records a complete history.
+The bundle uses this hash algorithm: sha1
+
+All 29 tracked baseline files byte-for-byte equal to HEAD. No source changes.
+Git bundle SHA256: f134f89b23f97d22e92b10e747e477f9637b1096f282e0b6b5bbc1489379e6d7
+No compilation, SQL execution or deployment performed.

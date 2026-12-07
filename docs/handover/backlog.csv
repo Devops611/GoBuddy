@@ -1,0 +1,13 @@
+id,priority,gate,depends_on,owner,deliverable,acceptance,status
+P0-001,P0,G0,,DevOps+DB+Rust+FE,Reproducible local baseline,Fresh build migrations roles smoke tests,OPEN
+P0-002,P0,G1,P0-001,Identity+Security,Identity MFA and workspace policy,Auth and cross-scope tests pass,OPEN
+P0-003,P0,G2,P0-002,Rust+FE,Agent Studio hardening,Concurrent versions and capability tests pass,OPEN
+P0-004,P0,G2,P0-003,DB+Rust+FE,Team Builder,Hierarchy cycle and scope tests pass,OPEN
+P0-005,P0,G3,P0-004,Architect+Rust+FE,Projects and workflow definitions,DAG publish tests pass,OPEN
+P0-006,P0,G4,P0-005,Rust+DB+QA,Durable queue and mock provider,Crash fencing retry tests pass,OPEN
+P0-007,P0,G5,P0-006,Rust+Security,Provider gateway and budgets,Quota and redaction tests pass,OPEN
+P0-008,P0,G5,P0-007,Security+Rust,Approval and tool sandbox,Replay and isolation tests pass,OPEN
+P0-009,P0,G6,P0-008,FE+Rust,Mission Control and audit,SSE reconnect and state tests pass,OPEN
+P1-010,P1,G6,P0-009,Knowledge+FE,Knowledge chat and reporting,ACL retrieval and deletion tests pass,OPEN
+P0-011,P0,G7,P1-010,DevOps+QA+Security,Release hardening,CI scans load restore staging signoff,OPEN
+P0-012,P0,G8,P0-011,Owner+DevOps,Controlled production rollout,Explicit owner approval and monitored release,BLOCKED
