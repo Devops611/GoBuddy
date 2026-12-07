@@ -74,9 +74,11 @@ echo "vps-deploy: building images (first build compiles Rust and Node)"
 docker compose -f compose.yaml -f compose.vps.yaml build
 
 if ! command -v pm2 >/dev/null 2>&1; then
-  echo "vps-deploy: pm2 is not installed"
+  echo "vps-deploy: pm2 is not installed; trying to install it"
   if command -v npm >/dev/null 2>&1; then
-    npm install -g pm2 || true
+    npm install -g pm2 >/dev/null 2>&1 ||
+      sudo -n npm install -g pm2 >/dev/null 2>&1 ||
+      true
   fi
 fi
 command -v pm2 >/dev/null 2>&1 ||
